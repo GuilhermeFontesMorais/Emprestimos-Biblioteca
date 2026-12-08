@@ -3,7 +3,10 @@
     "tailwindcss": "^3.4.19"
   },
   "scripts": {
-   "dev": "tailwindcss -i ./src/input.css -o ./src/output.css --watch=always",
+    "dev": "npm run dev:tailwind & npm run dev:typescript & wait",
+    "dev:tailwind": "tailwindcss -i ./src/input.css -o ./src/output.css --watch=always",
+    "dev:typescript": "tsc --watch --preserveWatchOutput",
+    "build:typescript": "tsc",
     "build": "tailwindcss -i ./src/input.css -o ./src/output.css --minify"
   }
 }
