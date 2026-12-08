@@ -5,12 +5,12 @@
     "moduleResolution": "Bundler",
     "rootDir": "src",
     "outDir": "src/dist",
-    "allowJs": true,
+    "allowJs": false,
     "checkJs": false,
     "strict": true,
     "noEmitOnError": true,
     "skipLibCheck": true
   },
-  "include": ["src/**/*"],
+  "include": ["src/**/*.ts"],
   "exclude": ["src/dist"]
 }
