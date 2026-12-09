@@ -1,51 +1,95 @@
-interface CategoriaAcervo {
-    nome: string;
-    totalExemplares: number;
+interface Livro {
+    readonly id: number;
+    titulo: string;
+    categoria: string;
+    total: number;
     emprestados: number;
+    ativo: boolean;
+    observacao?: string;
 }
 
+type AcaoEmprestimo = "emprestar" | "devolver";
 type TipoMensagem = "erro" | "sucesso";
+type ClassificacaoMovimento = "Alto" | "Moderado" | "Baixo";
 
-// 1. Variáveis de estado global
-// Array de objetos: representa o acervo da biblioteca
-const categoriasAcervo: CategoriaAcervo[] = [
-    { nome: "Literaturas", totalExemplares: 50, emprestados: 35 },
-    { nome: "Ciências", totalExemplares: 30, emprestados: 20 },
-    { nome: "História", totalExemplares: 40, emprestados: 30 },
-    { nome: "Tecnologia", totalExemplares: 20, emprestados: 15 },
-    { nome: "Infantil", totalExemplares: 35, emprestados: 28 },
-    { nome: "Outros", totalExemplares: 30, emprestados: 22 }
+type ResultadoOperacao =
+    | { tipo: "sucesso"; mensagem: string; livro: Livro }
+    | { tipo: "erro"; mensagem: string };
+
+// Cada registro representa o acervo de uma categoria.
+const livros: Livro[] = [
+    { id: 1, titulo: "Acervo de Literaturas", categoria: "Literaturas", total: 50, emprestados: 35, ativo: true },
+    { id: 2, titulo: "Acervo de Ciências", categoria: "Ciências", total: 30, emprestados: 20, ativo: true },
+    { id: 3, titulo: "Acervo de História", categoria: "História", total: 40, emprestados: 30, ativo: true },
+    { id: 4, titulo: "Acervo de Tecnologia", categoria: "Tecnologia", total: 20, emprestados: 15, ativo: true },
+    { id: 5, titulo: "Acervo Infantil", categoria: "Infantil", total: 35, emprestados: 28, ativo: true, observacao: "Acervo destinado ao público infantil." },
+    { id: 6, titulo: "Outros livros", categoria: "Outros", total: 30, emprestados: 22, ativo: true }
 ];
-const mesAnalise = "Outubro de 2026";
-const valorReferencia = 25; // Meta de corte para saber se uma categoria teve "alto movimento"
 
-// 2. Funções de cálculo
-function calcularTotalEmprestimos(categorias: CategoriaAcervo[]): number {
-    // reduce() percorre o array e acumula a propriedade 'emprestados' de cada categoria
-    return categorias.reduce((soma, categoria) => soma + categoria.emprestados, 0);
+const valorReferencia: number = 25;
+
+function calcularTotalEmprestimos(acervo: readonly Livro[]): number {
+    return acervo
+        .filter((livro) => livro.ativo)
+        .reduce((soma, livro) => soma + livro.emprestados, 0);
 }
 
 function calcularMedia(total: number, quantidade: number): number {
-    if (quantidade === 0) return 0; // Previne divisão por zero
+    if (quantidade === 0) return 0;
     return total / quantidade;
 }
 
-function contarAcimaReferencia(categorias: CategoriaAcervo[], referencia: number): number {
-    // filter() cria uma lista contendo apenas quem atende ao critério; length pega o total
-    return categorias.filter((categoria) => categoria.emprestados > referencia).length;
+function contarAcimaReferencia(acervo: readonly Livro[], referencia: number): number {
+    return acervo.filter((livro) => livro.ativo && livro.emprestados > referencia).length;
 }
 
-function classificarMovimento(total: number): string {
-    if (total >= 150) {
-        return "Alto";
-    } else if (total >= 100 && total < 150) {
-        return "Moderado";
-    } else {
-        return "Baixo";
+function classificarMovimento(total: number): ClassificacaoMovimento {
+    if (total >= 150) return "Alto";
+    if (total >= 100) return "Moderado";
+    return "Baixo";
+}
+
+function operarEmprestimo(livro: Livro, acao: AcaoEmprestimo, quantidade: number): ResultadoOperacao {
+    if (!livro.ativo) {
+        return { tipo: "erro", mensagem: `O registro "${livro.categoria}" está inativo.` };
     }
+
+    if (!Number.isInteger(quantidade) || quantidade <= 0) {
+        return { tipo: "erro", mensagem: "Informe uma quantidade inteira maior que zero." };
+    }
+
+    if (acao === "emprestar") {
+        const disponiveis = livro.total - livro.emprestados;
+        if (quantidade > disponiveis) {
+            return {
+                tipo: "erro",
+                mensagem: `Não há exemplares suficientes de "${livro.categoria}". Disponíveis: ${disponiveis}.`
+            };
+        }
+
+        livro.emprestados += quantidade;
+        return {
+            tipo: "sucesso",
+            mensagem: `${quantidade} livro(s) de "${livro.categoria}" emprestado(s) com sucesso.`,
+            livro
+        };
+    }
+
+    if (quantidade > livro.emprestados) {
+        return {
+            tipo: "erro",
+            mensagem: `Não é possível devolver ${quantidade} livro(s). Emprestados atualmente: ${livro.emprestados}.`
+        };
+    }
+
+    livro.emprestados -= quantidade;
+    return {
+        tipo: "sucesso",
+        mensagem: `${quantidade} livro(s) de "${livro.categoria}" devolvido(s) com sucesso.`,
+        livro
+    };
 }
 
-// 3. Feedback visual ao usuário
 function exibirMensagem(texto: string, tipo: TipoMensagem): void {
     const boxAlerta = document.getElementById("mensagem-alerta");
     if (!boxAlerta) return;
@@ -62,33 +106,32 @@ function exibirMensagem(texto: string, tipo: TipoMensagem): void {
         boxAlerta.classList.add("bg-green-100", "text-green-700", "border", "border-green-300");
     }
 
-    setTimeout(() => {
-        boxAlerta.classList.add("hidden");
-    }, 4000);
+    setTimeout(() => boxAlerta.classList.add("hidden"), 4000);
 }
 
-// 4. Manipulação do DOM
 function atualizarTabela(): void {
     const linhasTabela = document.querySelectorAll<HTMLTableRowElement>("tbody tr");
+    const livrosAtivos = livros.filter((livro) => livro.ativo);
 
-    categoriasAcervo.forEach((categoria, index) => {
+    livrosAtivos.forEach((livro, index) => {
         const linha = linhasTabela[index];
         if (!linha) return;
 
         const celulas = linha.querySelectorAll<HTMLTableCellElement>("td");
-        const disponiveis = categoria.totalExemplares - categoria.emprestados;
+        const disponiveis = livro.total - livro.emprestados;
 
-        if (celulas[0]) celulas[0].textContent = categoria.nome;
-        if (celulas[1]) celulas[1].textContent = String(categoria.totalExemplares);
-        if (celulas[2]) celulas[2].textContent = String(categoria.emprestados);
+        if (celulas[0]) celulas[0].textContent = livro.categoria;
+        if (celulas[1]) celulas[1].textContent = String(livro.total);
+        if (celulas[2]) celulas[2].textContent = String(livro.emprestados);
         if (celulas[3]) celulas[3].textContent = String(disponiveis);
     });
 }
 
 function atualizarPainel(): void {
-    const total = calcularTotalEmprestimos(categoriasAcervo);
-    const media = calcularMedia(total, categoriasAcervo.length);
-    const acimaRef = contarAcimaReferencia(categoriasAcervo, valorReferencia);
+    const livrosAtivos = livros.filter((livro) => livro.ativo);
+    const total = calcularTotalEmprestimos(livrosAtivos);
+    const media = calcularMedia(total, livrosAtivos.length);
+    const acimaRef = contarAcimaReferencia(livrosAtivos, valorReferencia);
     const classificacao = classificarMovimento(total);
 
     const elementoTotal = document.getElementById("total-emprestimos");
@@ -102,73 +145,47 @@ function atualizarPainel(): void {
     if (elementoClassificacao) elementoClassificacao.textContent = classificacao;
 }
 
-// 5. Lógica do formulário
+function ehAcaoEmprestimo(valor: string): valor is AcaoEmprestimo {
+    return valor === "emprestar" || valor === "devolver";
+}
+
 const formulario = document.getElementById("form-adicionar");
 
 if (formulario instanceof HTMLFormElement) {
     formulario.addEventListener("submit", (evento: SubmitEvent) => {
         evento.preventDefault();
 
-        const selectCategoria = document.getElementById("categoria-select");
+        const selectLivro = document.getElementById("categoria-select");
         const selectAcao = document.getElementById("acao-select");
         const inputQuantidade = document.getElementById("quantidade-input");
 
         if (
-            !(selectCategoria instanceof HTMLSelectElement) ||
+            !(selectLivro instanceof HTMLSelectElement) ||
             !(selectAcao instanceof HTMLSelectElement) ||
             !(inputQuantidade instanceof HTMLInputElement)
         ) {
             return;
         }
 
-        const indiceCategoria = Number(selectCategoria.value);
-        const acao = selectAcao.value;
-        const quantidadeAdicional = Number(inputQuantidade.value);
+        const idLivro = Number(selectLivro.value);
+        const quantidade = Number(inputQuantidade.value);
+        const acaoSelecionada = selectAcao.value;
 
-        if (
-            !Number.isInteger(indiceCategoria) ||
-            indiceCategoria < 0 ||
-            !Number.isFinite(quantidadeAdicional) ||
-            quantidadeAdicional <= 0
-        ) {
+        if (!Number.isInteger(idLivro) || !Number.isFinite(quantidade) || !ehAcaoEmprestimo(acaoSelecionada)) {
             exibirMensagem("Por favor, preencha os campos corretamente.", "erro");
             return;
         }
 
-        const categoria = categoriasAcervo[indiceCategoria];
-        if (!categoria) {
-            exibirMensagem("Por favor, selecione uma categoria válida.", "erro");
+        const livro = livros.find((item) => item.id === idLivro);
+        if (!livro) {
+            exibirMensagem("Por favor, selecione um registro válido.", "erro");
             return;
         }
 
-        if (acao === "emprestar") {
-            const disponiveis = categoria.totalExemplares - categoria.emprestados;
+        const resultado = operarEmprestimo(livro, acaoSelecionada, quantidade);
+        exibirMensagem(resultado.mensagem, resultado.tipo);
 
-            if (quantidadeAdicional > disponiveis) {
-                exibirMensagem(
-                    `Erro: Não há exemplares suficientes de "${categoria.nome}". Disponíveis: ${disponiveis}`,
-                    "erro"
-                );
-                return;
-            }
-
-            categoria.emprestados += quantidadeAdicional;
-            exibirMensagem(`Sucesso! ${quantidadeAdicional} livro(s) de "${categoria.nome}" emprestado(s).`, "sucesso");
-        } else if (acao === "devolver") {
-            if (quantidadeAdicional > categoria.emprestados) {
-                exibirMensagem(
-                    `Erro: Não é possível devolver ${quantidadeAdicional} livro(s). Emprestados atualmente: ${categoria.emprestados}`,
-                    "erro"
-                );
-                return;
-            }
-
-            categoria.emprestados -= quantidadeAdicional;
-            exibirMensagem(`Sucesso! ${quantidadeAdicional} livro(s) de "${categoria.nome}" devolvido(s).`, "sucesso");
-        } else {
-            exibirMensagem("Por favor, selecione uma ação válida.", "erro");
-            return;
-        }
+        if (resultado.tipo === "erro") return;
 
         atualizarTabela();
         atualizarPainel();
@@ -176,7 +193,6 @@ if (formulario instanceof HTMLFormElement) {
     });
 }
 
-// 6. Inicialização da página
 atualizarTabela();
 atualizarPainel();
 
